@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>پلتفرم پایش و معاملات دمو</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1220;color:#e8eef9;font-family:Tahoma,Arial,sans-serif}
+main{max-width:1050px;margin:28px auto;padding:16px}.box{background:#121d30;border:1px solid #263650;border-radius:14px;padding:18px;margin:12px 0}
+h1{font-size:24px}h2{font-size:18px;color:#b8d2ff}.muted{color:#9aabc3;font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.stat{background:#0d1728;padding:14px;border-radius:10px}.stat b{display:block;font-size:20px;margin-top:8px;direction:ltr;text-align:right}
+input,button{padding:12px;border-radius:8px;border:1px solid #354968;background:#0b1526;color:white;margin:4px}
+button{background:#2563eb;border:0;cursor:pointer}button.secondary{background:#34445f}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:9px;border-bottom:1px solid #293a55;text-align:right}
+#app{display:none}.good{color:#4ade80}.bad{color:#fb7185}.pill{padding:5px 9px;border-radius:20px;background:#243550}
+</style></head>
+<body><main>
+<h1>پلتفرم پایش و معاملات خودکار دمو</h1>
+<p class="muted">نسخه آزمایشی چندکاربره؛ بدون پول واقعی و بدون اتصال به حساب معاملاتی کاربران.</p>
+<div id="auth" class="box">
+<h2>ورود یا ساخت حساب دمو</h2>
+<input id="username" placeholder="نام کاربری">
+<input id="password" type="password" placeholder="رمز عبور (حداقل ۸ کاراکتر)">
+<button onclick="auth('register')">ثبت‌نام</button><button class="secondary" onclick="auth('login')">ورود</button>
+<div id="authmsg" class="muted"></div>
+</div>
+<div id="app">
+<div class="box">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+<h2>داشبورد حساب <span id="who"></span></h2><button class="secondary" onclick="logout()">خروج</button>
+</div>
+<div class="grid">
+<div class="stat">قیمت BTC/USDT<b id="price">—</b></div>
+<div class="stat">فشار خرید<b id="pressure">—</b></div>
+<div class="stat">ارزش حساب دمو<b id="equity">—</b></div>
+<div class="stat">موجودی نقدی<b id="cash">—</b></div>
+<div class="stat">سود و زیان تحقق‌یافته<b id="pnl">—</b></div>
+<div class="stat">وضعیت موتور<b id="status">—</b></div>
+</div>
+<p class="muted">قواعد مرکزی: ورود در فشار خرید ≥ ۷۰٪؛ خروج در ≤ ۵۰٪؛ حد سود و حد ضرر عادی غیرفعال. محافظ اضطراری افت ۲۰٪ فعال است.</p>
+</div>
+<div class="box"><h2>معاملات اخیر</h2><table><thead><tr><th>زمان</th><th>نوع</th><th>قیمت</th><th>مقدار BTC</th><th>کارمزد</th><th>سهم پلتفرم</th><th>علت</th></tr></thead><tbody id="trades"></tbody></table></div>
+</div>
+<div class="box muted">
+<b>ملاحظات نسخه آزمایشی:</b> داده بازار فعلاً فقط از معاملات عمومی Binance دریافت می‌شود، نه کل بازار جهانی. فشار خرید بر اساس حجم معاملات تهاجمی در پنجره ۳ دقیقه‌ای محاسبه می‌شود. هیچ سودی تضمین نمی‌شود. قطع اینترنت سرور، دریافت داده و اجرای موتور را متوقف می‌کند؛ سرویس پس از اتصال مجدد تلاش به بازیابی می‌کند.
+</div>
+</main>
+<script>
+let token=localStorage.getItem('token')||'';
+const $=id=>document.getElementById(id);
+async function req(path,opts={}){opts.headers={...(opts.headers||{}),...(token?{Authorization:'Bearer '+token}:{})};if(opts.body)opts.headers['Content-Type']='application/json';let r=await fetch(path,opts);let d=await r.json();if(!r.ok)throw Error(d.detail||'خطا');return d}
+async function auth(kind){try{let d=await req('/api/'+kind,{method:'POST',body:JSON.stringify({username:$('username').value,password:$('password').value})});token=d.token;localStorage.setItem('token',token);$('authmsg').textContent='ورود موفق';show()}catch(e){$('authmsg').textContent=e.message}}
+async function show(){ $('auth').style.display='none';$('app').style.display='block';refresh();setInterval(refresh,3000)}
+async function refresh(){try{let [m,a,t]=await Promise.all([req('/api/market'),req('/api/me'),req('/api/trades')]);$('who').textContent=a.username;$('price').textContent=m.price?Number(m.price).toLocaleString('en-US'):'—';$('pressure').textContent=m.buy_share==null?'—':(m.buy_share*100).toFixed(1)+'%';$('equity').textContent='$'+a.equity.toFixed(2);$('cash').textContent='$'+a.cash.toFixed(2);$('pnl').textContent='$'+a.realized_pnl.toFixed(2);$('status').textContent=m.stale?'داده کهنه/قطع':(a.paused?'متوقف اضطراری':'فعال');$('status').className=m.stale||a.paused?'bad':'good';$('trades').innerHTML=t.map(x=>`<tr><td>${new Date(x.timestamp).toLocaleString()}</td><td>${x.side}</td><td>${x.price.toFixed(2)}</td><td>${x.qty.toFixed(6)}</td><td>${x.fee.toFixed(2)}</td><td>${x.revenue_share.toFixed(2)}</td><td>${x.reason}</td></tr>`).join('')}catch(e){if(e.message.includes('وارد')||e.message.includes('نشست'))logout()}}
+async function logout(){try{await req('/api/logout',{method:'POST'})}catch(e){}token='';localStorage.removeItem('token');$('app').style.display='none';$('auth').style.display='block'}
+if(token)show();
+</script></body></html>

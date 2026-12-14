@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: crypto-demo-platform
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: START_BALANCE
+        value: "10000"
+      - key: BUY_ENTRY
+        value: "0.70"
+      - key: SELL_EXIT
+        value: "0.50"
+      - key: REVENUE_SHARE
+        value: "0.10"
+      - key: TRADE_ALLOCATION
+        value: "0.25"
+      - key: EMERGENCY_DRAWDOWN
+        value: "0.20"
+      - key: MIN_TRADES
+        value: "20"
+      - key: WINDOW_SECONDS
+        value: "180"
